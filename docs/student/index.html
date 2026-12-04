@@ -157,6 +157,23 @@ let S={name:"",period:"",atoms:{},sk:{},submitted:false,submittedAt:null};
 try{const r=localStorage.getItem(LS);if(r)S=Object.assign(S,JSON.parse(r));}catch(e){}
 function persist(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
 let db=null,user=null,uid=null,isTeacher=false,dbState="checking";
+/* Outside the Claude artifact runtime, Submit sends the score to the teacher's Google Sheet
+   through this Apps Script web app (see apps-script/Code.js). Leave empty to use results codes only. */
+const REPORT_URL="https://script.google.com/macros/s/AKfycbxi5DLuUluDi4eo30xr45YaCqp28-wBz8nMzMHLjEEM5HmqQGFVovjylnyM-CD8yzLxNg/exec";
+let sending=false;
+async function sendReport(){
+  if(dbState!=="sheet"||!S.name)return;
+  sending=true;
+  const body=Object.assign(payload(),{app:"ws4-graph-practice",code:resultsCode()});
+  const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),20000);
+  try{
+    const r=await fetch(REPORT_URL,{method:"POST",body:JSON.stringify(body),signal:ctl.signal});
+    const j=await r.json();
+    if(!j.ok)throw new Error(j.error||"error");
+    S.sent={total:total(),at:new Date().toISOString()};S.sendErr=false;
+  }catch(e){S.sendErr=true;}
+  clearTimeout(timer);sending=false;persist();
+}
 
 /* ---------------- graphs ---------------- */
 const G={};
@@ -798,15 +815,22 @@ function renderSubmit(){
     wrap.append(sum);
     const left=MAXPTS-d;
     if(left>0)wrap.append(h("div",{class:"note",text:`${left} question${left>1?"s are":" is"} still unanswered and count as zero. You can go back and answer them first.`}));
-    const submit=h("button",{class:"btn",type:"button",text:S.submitted?"Submit again":"Submit my score",onclick:()=>{S.submitted=true;S.submittedAt=new Date().toISOString();persist();pushDb();sec.render();}});
+    const submit=h("button",{class:"btn",type:"button",text:S.submitted?"Submit again":"Submit my score",disabled:sending,onclick:()=>{S.submitted=true;S.submittedAt=new Date().toISOString();persist();pushDb();const p=sendReport();sec.render();p.then(()=>{if(!sec.hidden)sec.render();});}});
     wrap.append(h("div",{class:"row"},submit,h("span",{class:"small",id:"saveStatus",role:"status"})));
-    if(S.submitted)wrap.append(h("p",{class:"small",text:"Submitted"+(dbState==="ok"?" to your teacher.":". Your teacher record is not connected, so copy the results code below and turn it in.")}));
-    if(dbState!=="ok"){
+    if(dbState==="sheet"){
+      if(sending)wrap.append(h("p",{class:"small",text:"Sending your score to your teacher…"}));
+      else if(S.sendErr)wrap.append(h("div",{class:"note",text:"Your score could not reach your teacher's results sheet. Try Submit again. If it still fails, copy the results code below and paste it into the assignment."}));
+      else if(S.sent&&S.sent.total!==total())wrap.append(h("div",{class:"note",text:"Your score has changed since you last submitted. Press Submit again so your teacher gets the new score."}));
+      else if(S.sent)wrap.append(h("p",{class:"small",style:"color:var(--good);font-weight:700",text:"Sent to your teacher on "+new Date(S.sent.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+"."}));
+      else wrap.append(h("p",{class:"small",text:"When you press Submit, your score goes to your teacher's results sheet. You can submit again later if you improve it."}));
+    }
+    else if(S.submitted)wrap.append(h("p",{class:"small",text:"Submitted"+(dbState==="ok"?" to your teacher.":". Your teacher record is not connected, so copy the results code below and turn it in.")}));
+    if(dbState==="none"){
       wrap.append(h("div",{class:"note",text:"This page is not connected to your teacher's results list for your account. Copy the results code below and paste it into the assignment so you still get credit."}));
     }
     const code=h("textarea",{class:"code",readonly:true,"aria-label":"Results code"});
     code.value=resultsCode();
-    wrap.append(h("p",{class:"small",style:"margin-bottom:4px",text:"Results code"}),code,
+    wrap.append(h("p",{class:"small",style:"margin-bottom:4px",text:dbState==="sheet"?"Results code (backup, only needed if sending fails)":"Results code"}),code,
       h("div",{class:"row"},h("button",{class:"btn ghost",type:"button",text:"Copy code",onclick:async e=>{try{await navigator.clipboard.writeText(code.value);e.target.textContent="Copied";}catch(_){code.select();e.target.textContent="Press Ctrl+C to copy";}}})));
     pushDb();
   };
@@ -897,17 +921,17 @@ function showGate(){
     const n=nm.value.trim().replace(/\s+/g," ");
     if(n.length<2){err.textContent="Type your first name and last initial.";return;}
     if(!pd.value){err.textContent="Choose your class period.";return;}
-    if(S.name&&(S.name!==n||S.period!==pd.value)&&Object.keys(S.atoms).length){S.atoms={};S.sk={};S.submitted=false;}
+    if(S.name&&(S.name!==n||S.period!==pd.value)&&Object.keys(S.atoms).length){S.atoms={};S.sk={};S.submitted=false;S.sent=null;S.sendErr=false;}
     S.name=n;S.period=pd.value;persist();host.textContent="";$("#top").hidden=false;buildShell();queueSave();
   };
   host.append(h("div",{class:"gate"},h("h2",{text:"Graph practice: accelerated motion"}),
     h("p",{text:`Four objects, ${MAXPTS} questions. You will read position-time and velocity-time graphs, match motion maps, and sketch graphs.`}),
     h("label",{for:"gname",text:"First name and last initial"}),nm,h("label",{for:"gpd",text:"Class period"}),pd,
-    h("div",{class:"rules"},h("b",{text:"How scoring works. "}),"Each question is worth 1 point. You can try as many times as you need. A correct answer on try 1 or 2 earns full credit, on try 3 or 4 half credit, and after that no points. You see the explanation when you get it right. Your work is saved in this browser. When you finish, open Results & submit, copy your results code and paste it into the assignment."),
+    h("div",{class:"rules"},h("b",{text:"How scoring works. "}),"Each question is worth 1 point. You can try as many times as you need. A correct answer on try 1 or 2 earns full credit, on try 3 or 4 half credit, and after that no points. You see the explanation when you get it right. Your work is saved in this browser. When you finish, open Results & submit and press Submit to send your score to your teacher."),
     err,h("div",{class:"row"},h("button",{class:"btn",type:"button",text:"Start",onclick:go}))));
   nm.focus();
 }
-$("#change").addEventListener("click",()=>{S.name="";S.period="";S.atoms={};S.sk={};S.submitted=false;persist();location.hash="";showGate();});
+$("#change").addEventListener("click",()=>{S.name="";S.period="";S.atoms={};S.sk={};S.submitted=false;S.sent=null;S.sendErr=false;persist();location.hash="";showGate();});
 
 /* ---------------- start ---------------- */
 async function initCaps(){
@@ -919,7 +943,7 @@ async function initCaps(){
       if(user){uid=await user.id();try{isTeacher=!!(await user.canEdit());}catch(e){}}
     }
   }catch(e){db=null;}
-  dbState=db&&uid?"ok":"none";
+  dbState=db&&uid?"ok":(REPORT_URL?"sheet":"none");
 }
 function begin(){
   if(S.name&&S.period){$("#top").hidden=false;buildShell();}else showGate();
@@ -927,7 +951,7 @@ function begin(){
 begin();
 initCaps().then(()=>{
   if(isTeacher&&S.name&&!SECTIONS.some(x=>x.teacher))buildShell();
-  if(S.name)queueSave();
+  if(S.name){queueSave();if(location.hash==="#submit")route();}
 });
 </script>
 
