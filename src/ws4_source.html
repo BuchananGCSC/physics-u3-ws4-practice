@@ -455,9 +455,15 @@ def({id:"Ce",obj:"C",lab:"e",type:"num",unit:"m/s²",ans:-0.75,tol:.05,q:"Determ
   how:"Acceleration is the slope of the v-t graph: change in velocity ÷ change in time.",
   explain:"a = (−9 − (−3)) m/s ÷ 8 s = −0.75 m/s².",
   hints:v=>v===0.75?"The line slopes downward, so the slope is negative.":null});
-def({id:"Cf",obj:"C",lab:"f",type:"sketch",key:"C",q:"Sketch a possible x-t graph for object C's motion.",snap:2,tol:4.5,ymin:-60,ymax:30,ygrid:10,
+def({id:"Cf",obj:"C",lab:"f",type:"sketch",key:"C",q:"Sketch a possible x-t graph for object C's motion.",snap:2,numTol:12,ymin:-60,ymax:30,ygrid:10,
   exp:[0,1,2,3,4,5,6,7,8].map(i=>-3*i-0.375*i*i),
   shape:"The slope should start at −3 m/s and get steeper and steeper downward.",
+  /* shape check: steps d[i] = x(i+1) − x(i). Returns a message if the shape is wrong, else null. */
+  check:d=>{
+    const first=d[0]+d[1]+d[2]+d[3],second=d[4]+d[5]+d[6]+d[7];
+    if(!(d[7]<d[0]&&second<=first-2))return "Your graph goes down, but it does not get steeper. The velocity grows from −3 m/s to −9 m/s, so the slope should get steeper as time goes on: the curve bends downward.";
+    return null;
+  },
   explain:"The velocity is negative, so x falls. The slope starts at −3 m/s and gets steeper, so the curve bends downward."});
 def({id:"Cw",obj:"C",lab:"f",type:"mcq",q:"Why is your graph only one of many possible graphs?",opts:[
   {id:"1",text:"A v-t graph tells how position changes, not where the object started. Shifting the whole x-t graph up or down keeps the same slopes.",ok:true},
@@ -501,9 +507,17 @@ def({id:"Df",obj:"D",lab:"f",type:"num",unit:"m/s²",ans:2,tol:.05,q:"Determine 
   how:"Acceleration is the slope of the v-t graph. The velocity is zero at 4 s, but what is the slope there?",
   explain:"The line is straight from 2 s to 8 s with a slope of 12 m/s ÷ 6 s = +2 m/s². Acceleration is 2 m/s² at 4 s, even though the velocity is zero.",
   hints:v=>v===0?"Velocity is zero at 4 s, but acceleration is the slope of the v-t graph, and the line is still tilted.":(v===-2?"Check the sign. The line slopes upward.":null)});
-def({id:"Dg",obj:"D",lab:"g",type:"sketch",key:"D",q:"Sketch a possible x-t graph for object D's motion.",snap:1,tol:2.5,ymin:-16,ymax:16,ygrid:4,
+def({id:"Dg",obj:"D",lab:"g",type:"sketch",key:"D",q:"Sketch a possible x-t graph for object D's motion.",snap:1,numTol:4,ymin:-16,ymax:16,ygrid:4,
   exp:[0,1,2,3,4,5,6,7,8].map(i=>i<=2?-4*i:-8-4*(i-2)+(i-2)*(i-2)),
   shape:"The graph falls in a straight line for 2 s, then the slope flattens out to zero at 4 s (a minimum) and curves back up, getting steeper.",
+  check:(d,arr)=>{
+    if(Math.abs(d[0]-d[1])>1)return "From 0 to 2 s the velocity is a constant −4 m/s, so that part of the graph should be a straight line going down.";
+    const lo=arr.indexOf(Math.min(...arr));
+    if(lo<3||lo>5)return "The object turns around when the velocity is zero, at 4 s. Your lowest point should be near t = 4 s.";
+    if(!(d[3]>d[1]))return "Between 2 s and 4 s the object slows down, so the graph should flatten out before the lowest point instead of a sharp V.";
+    if(!(d[7]>d[5]))return "After 4 s the object speeds up in the positive direction, so the graph should get steeper as it rises.";
+    return null;
+  },
   explain:"Straight line down for 2 s (velocity −4 m/s), then the slope flattens to zero at 4 s (a minimum), then curves upward with growing slope."});
 def({id:"Dw",obj:"D",lab:"g",type:"mcq",q:"Why is your graph only one of many possible graphs?",opts:[
   {id:"1",text:"The velocity could be different, depending on how you read the graph.",why:"The velocities are fixed by the v-t graph. The starting position is what it leaves open."},
@@ -575,15 +589,22 @@ function gradeAtom(a,ans){
   if(a.type==="sketch"){
     const arr=S.sk[a.key]||[];
     if(arr.length<9||arr.slice(0,9).some(v=>v==null))return {skip:true,msg:"Place a point at every second from 1 to 8 s. Click or drag in each column."};
-    const rel=arr.map(v=>v-arr[0]);let dev=0;rel.forEach((v,i)=>dev=Math.max(dev,Math.abs(v-a.exp[i])));
-    if(dev<=a.tol)return {ok:true};
+    /* Graded on shape first (direction in each second, then curvature), then on rough values:
+       every point within ±numTol m of a correct graph that starts where the student's starts. */
+    const d=[];for(let i=0;i<8;i++)d.push(arr[i+1]-arr[i]);
     for(let i=0;i<8;i++){
-      const e=a.exp[i+1]-a.exp[i],d=arr[i+1]-arr[i];
-      if(Math.abs(e)>=3&&Math.sign(d)!==Math.sign(e)){
-        return {ok:false,msg:`From t = ${i} s to ${i+1} s the velocity is ${e<0?"negative":"positive"}, so x should be ${e<0?"decreasing":"increasing"}. Your graph is ${d===0?"flat":d<0?"decreasing":"increasing"} there.`};
+      const e=a.exp[i+1]-a.exp[i];
+      if(Math.abs(e)>=2&&Math.sign(d[i])!==Math.sign(e)){
+        return {ok:false,msg:`From t = ${i} s to ${i+1} s the velocity is ${e<0?"negative":"positive"}, so x should be ${e<0?"decreasing":"increasing"}. Your graph is ${d[i]===0?"flat":d[i]<0?"decreasing":"increasing"} there.`};
       }
     }
-    return {ok:false,msg:"The directions are right, but the steepness is off. "+a.shape};
+    const shapeMsg=a.check(d,arr);
+    if(shapeMsg)return {ok:false,msg:shapeMsg};
+    let worst=-1,dev=0;
+    arr.forEach((v,i)=>{const off=Math.abs(v-arr[0]-a.exp[i]);if(off>dev){dev=off;worst=i;}});
+    if(dev<=a.numTol)return {ok:true};
+    const want=Math.round(a.exp[worst]),have=Math.round(arr[worst]-arr[0]);
+    return {ok:false,msg:`The shape is right. Now check the numbers: at t = ${worst} s your graph is ${M(have)} m from its start, but it should be about ${M(want)} m (within ${a.numTol} m). Use the area under the v-t graph to find the displacement.`};
   }
 }
 
@@ -754,7 +775,7 @@ function renderSketch(a){
   const shift=d=>{const min=Math.min(...arr),max=Math.max(...arr);const dd=d>0?Math.min(d,a.ymax-max):Math.max(d,a.ymin-min);for(let i=0;i<9;i++)arr[i]+=dd;draw();persist();};
   const step=a.key==="C"?15:4;
   up.addEventListener("click",()=>shift(step));dn.addEventListener("click",()=>shift(-step));
-  card.append(h("p",{class:"small",text:"Your graph starts at 0 m when t = 0 s. Click or drag in each column from 1 s to 8 s to place the other points."}),box,
+  card.append(h("p",{class:"small",text:"Your graph starts at 0 m when t = 0 s. Click or drag in each column from 1 s to 8 s to place the other points. You get credit for the right shape, and the numbers only need to be roughly right (within "+a.numTol+" m)."}),box,
     h("div",{class:"row"},clear,up,dn,readout));
   const showAfter=()=>{
     up.hidden=false;dn.hidden=false;clear.hidden=true;
@@ -794,7 +815,7 @@ function renderObject(o){
 function keyText(a){
   if(a.type==="pick")return a.correct.map(k=>k.replace("-","–")).join(", ");
   if(a.type==="num")return M(a.ans)+" "+a.unit+(a.tol>0.1?" (±"+a.tol+")":"");
-  if(a.type==="sketch")return "slopes follow the v-t graph; shape: "+a.shape;
+  if(a.type==="sketch")return "credit for the right shape with each point within ±"+a.numTol+" m of a correct graph; shape: "+a.shape;
   const i=a.opts.findIndex(o=>o.ok);return (a.type==="map"?"Map ":"Option ")+"ABCD"[i]+(a.type==="mcq"?": "+a.opts[i].text:"");
 }
 function renderSubmit(){
