@@ -69,7 +69,7 @@ td.q{color:var(--ink2);font-size:.85rem}
 <h1>Answer key: Interpreting Graphs of Accelerated Motion</h1>
 <p class="sub">Uniformly Accelerated Particle Model · Worksheet 4 · online practice · ${rows.length} questions · <a href="../student/">student page</a></p>
 <div class="card">
-<p class="small">Students get full credit for a first-try correct answer and half credit on the second try. Number answers accept the tolerance shown in parentheses (tolerance of 0.1 or less is not shown). This page holds no student data. Students turn in a results code from the Results tab.</p>
+<p class="small">Students get unlimited tries. A correct answer on try 1 or 2 earns full credit, on try 3 or 4 half credit, and after that no points. Number answers accept the tolerance shown in parentheses (tolerance of 0.1 or less is not shown). This page holds no student data. Students turn in a results code from the Results tab.</p>
 <div class="scroll"><table>
 <thead><tr><th>#</th><th>Item</th><th>Question</th><th>Answer</th></tr></thead>
 <tbody>

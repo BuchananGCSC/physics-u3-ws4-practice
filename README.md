@@ -7,7 +7,7 @@ Online practice for Unit 3 (Uniformly Accelerated Particle Model), Worksheet 4, 
 
 ## How results reach the teacher
 
-Students enter a first name, last initial and class period, answer the questions, then open **Results & submit** and copy the results code into the Google Classroom assignment. Progress is saved in that browser only (localStorage). On a shared computer, "Not you?" clears it.
+Students enter a first name, last initial and class period, and answer the questions with unlimited tries (a correct answer on try 1–2 earns full credit, 3–4 half credit, later no points), then open **Results & submit** and copy the results code into the Google Classroom assignment. Progress is saved in that browser only (localStorage). On a shared computer, "Not you?" clears it.
 
 ## Limits
 

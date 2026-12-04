@@ -582,18 +582,28 @@ function showFeedback(card,a,r,stt,first){
   const fb=$(".fb",card);fb.className="fb";fb.textContent="";
   const title=h("strong");const body=h("span");
   if(stt.done&&stt.ok){
-    fb.classList.add(stt.tries===1?"ok":"half");
-    title.textContent=stt.tries===1?"Correct. 1 point.":"Correct on the second try. Half a point.";
+    fb.classList.add(tierOf(stt.tries));
+    title.textContent=stt.tries===1?"Correct. 1 point.":"Correct on try "+stt.tries+". "+(stt.pts===1?"1 point.":stt.pts===0.5?"Half a point.":"No points, but now you have it.");
     body.textContent=" "+a.explain;
   }else if(stt.done){
     fb.classList.add("bad");title.textContent="Not this time. 0 points.";
     body.textContent=(r&&r.msg?r.msg+" ":"")+"Here is the reasoning: "+a.explain;
   }else{
     fb.classList.add("hint");title.textContent=r&&r.skip?"Before you check":"Not yet.";
-    body.textContent=" "+(r&&r.msg?r.msg:"")+(r&&!r.skip&&a.how?" Hint: "+a.how:"")+(r&&!r.skip?" You get one more try for half a point.":"");
+    body.textContent=" "+(r&&r.msg?r.msg:"")+(r&&!r.skip&&a.how?" Hint: "+a.how:"")+(r&&!r.skip?" "+retryMsg(stt.tries):"");
   }
   fb.append(title,body);
-  card.dataset.st=stt.done?(stt.ok?(stt.tries===1?"ok":"half"):"bad"):"open";
+  card.dataset.st=stt.done?(stt.ok?tierOf(stt.tries):"bad"):"open";
+}
+/* Unlimited tries: a correct answer on try 1-2 earns 1 point, on try 3-4 half a point, later 0. */
+function ptsFor(t){return t<=2?1:t<=4?0.5:0;}
+function tierOf(t){return t<=2?"ok":t<=4?"half":"bad";}
+function worthTxt(t){return t<=2?"full credit":t<=4?"half credit":"no points";}
+function retryMsg(t){
+  if(t===1)return "Try again. A correct answer on try 2 still earns full credit.";
+  if(t===2)return "Try again. Tries 3 and 4 earn half a point.";
+  if(t===3)return "Try again. Try 4 still earns half a point.";
+  return "Keep trying. A correct answer now earns no points, but you will see the explanation.";
 }
 function cardShell(a){
   const n=ATOMS.filter(x=>x.obj===a.obj).indexOf(a);
@@ -604,19 +614,19 @@ function cardShell(a){
 }
 function finishCard(card,a,ans,getAns,lockFn){
   const x=st(a.id)||(S.atoms[a.id]={tries:0,pts:0,done:false});
+  if(x.done&&!x.ok){x.done=false;x.pts=0;}
   const btn=h("button",{class:"btn check",type:"button",text:"Check"});
   const tries=h("span",{class:"tries"});
   const fb=h("div",{class:"fb",role:"status","aria-live":"polite"});
   card.append(h("div",{class:"row"},btn,tries),fb);
-  const upd=()=>{tries.textContent=x.done?"":(x.tries===0?"Two tries: full credit, then half.":"Second try.");};
+  const upd=()=>{tries.textContent=x.done?"":(x.tries===0?"Unlimited tries. Tries 1–2: full credit. Tries 3–4: half. After that: no points.":"Next is try "+(x.tries+1)+" ("+worthTxt(x.tries+1)+").");};
   const lock=()=>{btn.disabled=true;btn.hidden=true;lockFn&&lockFn();};
   btn.addEventListener("click",()=>{
     if(x.done)return;
     const v=getAns();const r=gradeAtom(a,v);
     if(r.skip){showFeedback(card,a,r,x);return;}
     x.tries++;x.ans=recordAnswer(a,v);
-    if(r.ok){x.pts=x.tries===1?1:0.5;x.done=true;x.ok=true;}
-    else if(x.tries>=2){x.pts=0;x.done=true;x.ok=false;}
+    if(r.ok){x.pts=ptsFor(x.tries);x.done=true;x.ok=true;}
     showFeedback(card,a,r,x);
     if(x.done)lock();
     upd();refreshHeader();queueSave();
@@ -893,7 +903,7 @@ function showGate(){
   host.append(h("div",{class:"gate"},h("h2",{text:"Graph practice: accelerated motion"}),
     h("p",{text:`Four objects, ${MAXPTS} questions. You will read position-time and velocity-time graphs, match motion maps, and sketch graphs.`}),
     h("label",{for:"gname",text:"First name and last initial"}),nm,h("label",{for:"gpd",text:"Class period"}),pd,
-    h("div",{class:"rules"},h("b",{text:"How scoring works. "}),"Each question is worth 1 point. Get it right on the first try for full credit, on the second try for half credit. After two misses you see the explanation and the question is closed. Your work is saved in this browser. When you finish, open Results & submit, copy your results code and paste it into the assignment."),
+    h("div",{class:"rules"},h("b",{text:"How scoring works. "}),"Each question is worth 1 point. You can try as many times as you need. A correct answer on try 1 or 2 earns full credit, on try 3 or 4 half credit, and after that no points. You see the explanation when you get it right. Your work is saved in this browser. When you finish, open Results & submit, copy your results code and paste it into the assignment."),
     err,h("div",{class:"row"},h("button",{class:"btn",type:"button",text:"Start",onclick:go}))));
   nm.focus();
 }
